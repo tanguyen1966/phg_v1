@@ -1,0 +1,799 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  ScrollView, 
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
+  RefreshControl,
+  Alert
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { 
+  Search, 
+  Calendar, 
+  MessageSquare, 
+  Heart, 
+  Activity, 
+  Award, 
+  TrendingUp,
+  ArrowLeft,
+  User,
+  Newspaper,
+  BarChart,
+  MessageCircle,
+  LineChart,
+  CheckSquare,
+  Dumbbell,
+  LogOut,
+  Mail,
+  Phone,
+  Clock
+} from 'lucide-react-native';
+import { colors } from '@/constants/colors';
+import { useAuthStore } from '@/store/auth-store';
+import { dashboardAPI, profileAPI } from '@/services/api';
+import Logo from '@/components/Logo';
+import BottomNavigation from '@/components/BottomNavigation';
+import { Redirect } from 'expo-router';
+import { useRouter, Stack, useLocalSearchParams } from 'expo-router';
+
+interface DashboardParams {
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  usergroup: string;
+  plan: string;
+  planstatus: string;
+  planstartdate: string;
+}
+
+interface ProfileData {
+  imageUrl: string;
+  profileImage?: string;
+}
+
+interface Recommendation {
+  id: string;
+  name: string;
+  profession: string;
+  image: string;
+  rating: number;
+}
+
+export default function DashboardScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<DashboardParams>();
+  const {
+    username,
+    firstName,
+    lastName,
+    email,
+    usergroup,
+    plan,
+    planstatus,
+    planstartdate
+  } = params;
+  
+  // Debug log to check params
+  console.log("Dashboard Params:", {
+    username,
+    firstName,
+    lastName,
+    email,
+    usergroup,
+    plan,
+    planstatus,
+    planstartdate
+  });
+  
+  // State for API data
+  const [stats, setStats] = useState({ sessions: 0, messages: 0, favorites: 0 });
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [progress, setProgress] = useState({ hasStarted: false });
+  const [profileData, setProfileData] = useState<ProfileData | null>(null);
+  
+  // Loading states
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const { user, logout } = useAuthStore();
+  
+  // Fetch dashboard data
+  const fetchDashboardData = async (showRefresh = false) => {
+    if (showRefresh) setIsRefreshing(true);
+    else setIsLoading(true);
+    
+    setError('');
+    
+    try {
+      // Fetch all dashboard data in parallel
+      const [recommendationsData, progressData, profile] = await Promise.all([
+        dashboardAPI.getRecommendations(),
+        dashboardAPI.getUserProgress(),
+        profileAPI.getProfile()
+      ]);
+      const planname = plan;
+      setRecommendations(recommendationsData);
+      setProgress(progressData);
+      setProfileData(profile);
+    } catch (err) {
+      setError(err.message || 'Failed to load dashboard data');
+      console.error('Dashboard data error:', err);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+  
+  // Initial data fetch
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+  
+  const handleRefresh = () => {
+    fetchDashboardData(true);
+  };
+  
+  const handleFindProfessionals = () => {
+    router.replace('/(tabs)');
+  };
+  
+  const handleViewProfile = () => {
+    router.push('/profile');
+  };
+  
+  const handleViewCalendar = () => {
+    router.push('/calendar');
+  };
+  
+  const handleViewHealthNews = () => {
+    router.push('/health-news');
+  };
+  
+  const handleViewHealthAnalysis = () => {
+    router.push('/health-analysis');
+  };
+  
+  const handleViewHealthChat = () => {
+    router.push('/health-chat');
+  };
+  
+  const handleViewHealthChecklist = () => {
+    router.push('/health-checklist');
+  };
+  
+  const handleViewHealthProgram = () => {
+    router.push('/health-program');
+  };
+  
+  const handleSignOut = () => {
+    Alert.alert(
+      "Sign Out",
+      "Are you sure you want to sign out?",
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Sign Out",
+          onPress: () => {
+            logout();
+            router.replace('/(tabs)');
+          },
+          style: "destructive"
+        }
+      ]
+    );
+  };
+  
+  // Add new handlers for AI assistance buttons
+  const handleScheduling = () => {
+    // TODO: Implement scheduling functionality
+    Alert.alert('Coming Soon', 'AI Scheduling feature will be available soon!');
+  };
+  
+  const handleAIChat = () => {
+    router.push('/health-chat');
+  };
+  
+  const handleAIEmail = () => {
+    // TODO: Implement email functionality
+    Alert.alert('Coming Soon', 'AI Email feature will be available soon!');
+  };
+  
+  const handleAICall = () => {
+    // TODO: Implement call functionality
+    Alert.alert('Coming Soon', 'AI Call feature will be available soon!');
+  };
+  
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loadingText}>Loading dashboard...</Text>
+      </SafeAreaView>
+    );
+  }
+  
+  // Get user's display name - use longname from API if available, otherwise use firstName/lastName
+  const displayName = username || (firstName && lastName ? `${firstName} ${lastName}` : username);
+  console.log("displayName", displayName);
+  // Get user's profile image - use imagename from API if available
+  const profileImage = profileData && profileData.profileImage;
+  
+  return (
+    <SafeAreaView style={styles.container} edges={['right', 'left', 'top']}>
+      <Stack.Screen 
+        options={{
+          title: 'Dashboard',
+          headerShown: true,
+          headerLeft: () => (
+            <TouchableOpacity onPress={() => router.replace('/(tabs)')}>
+              <ArrowLeft size={24} color={colors.white} />
+            </TouchableOpacity>
+          ),
+          headerTitle: () => <Logo size="small" />,
+          headerTitleAlign: 'center',
+          headerStyle: {
+            backgroundColor: '#734f96',
+          },
+          headerShadowVisible: false,
+          headerRight: () => (
+            <TouchableOpacity onPress={handleSignOut} style={styles.signOutButton}>
+              <LogOut size={20} color={colors.white} />
+            </TouchableOpacity>
+          ),
+        }} 
+      />
+      
+      <ScrollView 
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {error ? (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity 
+              style={styles.retryButton}
+              onPress={() => fetchDashboardData()}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        
+        <View style={styles.header}>
+          {profileData ? (
+            <>
+              <View style={styles.welcomeContainer}>
+                <Text style={styles.welcomeText}>Welcome Back</Text>
+                <Text style={styles.userName}>{displayName}</Text>
+                <Text style={styles.userPlan}>{plan || 'Free'} Plan</Text>
+                <Text style={styles.planText}>{firstName} {lastName}</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.avatarContainer}
+                onPress={handleViewProfile}
+              >
+                <Image 
+                  source={{ uri: profileData.imageUrl }} 
+                  style={styles.avatar}
+                />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <View style={styles.welcomeContainer}>
+                <Text style={styles.welcomeText}>Create Your Profile</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.avatarContainer}
+                onPress={() => {
+                  router.push({
+                    pathname: '/profile/edit',
+                    params: {
+                      username,
+                      plan,
+                      planstatus,
+                      firstName,
+                      lastName,
+                      email,
+                      usergroup,
+                      planstartdate
+                    }
+                  });
+                }}
+              >
+                <View style={styles.noProfileImage}>
+                  <User size={30} color={colors.white} />
+                </View>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+        
+        {/* Replace Your Profile section with AI Personal Assistance */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>AI Personal Assistance</Text>
+          <View style={styles.aiButtonsContainer}>
+            <TouchableOpacity 
+              style={styles.aiButton}
+              onPress={handleScheduling}
+            >
+              <Clock size={24} color={colors.primary} />
+              <Text style={styles.aiButtonText}>Scheduling</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.aiButton}
+              onPress={handleAIChat}
+            >
+              <MessageSquare size={24} color={colors.primary} />
+              <Text style={styles.aiButtonText}>Chat</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.aiButton}
+              onPress={handleAIEmail}
+            >
+              <Mail size={24} color={colors.primary} />
+              <Text style={styles.aiButtonText}>Email</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.aiButton}
+              onPress={handleAICall}
+            >
+              <Phone size={24} color={colors.primary} />
+              <Text style={styles.aiButtonText}>Call</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        
+        <View style={styles.menuContainer}>
+          <Text style={styles.menuTitle}>Quick Access</Text>
+          
+          <View style={styles.menuGrid}>
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleFindProfessionals}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: colors.primaryLight }]}>
+                <Search size={24} color={colors.primary} />
+              </View>
+              <Text style={styles.menuItemText}>Find Professionals</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleViewCalendar}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: colors.secondaryLight }]}>
+                <Calendar size={24} color={colors.secondary} />
+              </View>
+              <Text style={styles.menuItemText}>Calendar</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleViewHealthNews}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: '#E1BEE7' }]}>
+                <Newspaper size={24} color="#8E24AA" />
+              </View>
+              <Text style={styles.menuItemText}>Health News</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleViewHealthAnalysis}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: '#BBDEFB' }]}>
+                <LineChart size={24} color="#1976D2" />
+              </View>
+              <Text style={styles.menuItemText}>Health Data</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleViewHealthChat}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: '#E0F2F1' }]}>
+                <MessageCircle size={24} color="#00897B" />
+              </View>
+              <Text style={styles.menuItemText}>Health Chat</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleViewHealthChecklist}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: '#FFF3E0' }]}>
+                <CheckSquare size={24} color="#FF9800" />
+              </View>
+              <Text style={styles.menuItemText}>Health Checklist</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.menuItem}
+              onPress={handleViewHealthProgram}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: '#E8F5E9' }]}>
+                <Dumbbell size={24} color="#2E7D32" />
+              </View>
+              <Text style={styles.menuItemText}>Health Program</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Your Progress</Text>
+        </View>
+        
+        <View style={styles.progressCard}>
+          <View style={styles.progressHeader}>
+            <TrendingUp size={20} color={colors.primary} />
+            <Text style={styles.progressTitle}>Fitness Journey</Text>
+          </View>
+          
+          <View style={styles.progressContent}>
+            <Text style={styles.progressText}>
+              {progress.hasStarted 
+                ? "You're making great progress on your fitness journey!"
+                : "You haven't started tracking your fitness journey yet."}
+            </Text>
+            
+            <TouchableOpacity 
+              style={styles.progressButton}
+              onPress={handleViewHealthProgram}
+            >
+              <Text style={styles.progressButtonText}>
+                {progress.hasStarted ? "View Health Program" : "Start Health Program"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Recommended For You</Text>
+        </View>
+        
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.recommendationsContainer}
+        >
+          {recommendations.length > 0 ? (
+            recommendations.map((item, index) => (
+              <TouchableOpacity key={index} style={styles.recommendationCard}>
+                <Image 
+                  source={{ uri: item.image }} 
+                  style={styles.recommendationImage}
+                />
+                <View style={styles.recommendationContent}>
+                  <Text style={styles.recommendationTitle}>{item.name}</Text>
+                  <Text style={styles.recommendationSubtitle}>{item.profession}</Text>
+                  <View style={styles.recommendationRating}>
+                    <Award size={14} color="#FFD700" />
+                    <Text style={styles.recommendationRatingText}>
+                      {item.rating ? `${item.rating}★` : 'Top Rated'}
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))
+          ) : (
+            <View style={styles.emptyRecommendations}>
+              <Text style={styles.emptyText}>No recommendations available</Text>
+            </View>
+          )}
+        </ScrollView>
+        
+
+      </ScrollView>
+      
+      <BottomNavigation />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: colors.textLight,
+  },
+  content: {
+    padding: 16,
+    paddingBottom: 80, // Add padding for bottom navigation
+  },
+  errorContainer: {
+    backgroundColor: '#FFEBEE',
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  errorText: {
+    color: colors.error,
+    marginBottom: 8,
+  },
+  retryButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 4,
+  },
+  userName: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    marginBottom: 4,
+  },
+  userPlan: {
+    fontSize: 14,
+    color: colors.primary,
+    fontWeight: '500',
+  },
+  retryButtonText: {
+    color: colors.white,
+    fontWeight: '500',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  welcomeContainer: {
+    flex: 1,
+  },
+  welcomeText: {
+    fontSize: 16,
+    color: colors.textLight,
+  },
+  planText: {
+    fontSize: 14,
+    color: colors.primary,
+    fontWeight: '500',
+  },
+  avatarContainer: {
+    marginLeft: 16,
+  },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  noProfileImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.primaryLight,
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    marginBottom: 16,
+  },
+  aiButtonsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
+  aiButton: {
+    width: '48%',
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  aiButtonText: {
+    marginTop: 8,
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.text,
+    textAlign: 'center',
+  },
+  menuContainer: {
+    marginBottom: 24,
+  },
+  menuTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    marginBottom: 16,
+  },
+  menuGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  menuItem: {
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    padding: 16,
+    width: '48%',
+    alignItems: 'center',
+    marginBottom: 16,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  menuIconContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  menuItemText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.textDark,
+    textAlign: 'center',
+  },
+  sectionHeader: {
+    marginBottom: 16,
+  },
+  progressCard: {
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    marginBottom: 24,
+    overflow: 'hidden',
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  progressTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    marginLeft: 8,
+  },
+  progressContent: {
+    padding: 16,
+    alignItems: 'center',
+  },
+  progressText: {
+    fontSize: 14,
+    color: colors.textLight,
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  progressButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  progressButtonText: {
+    color: colors.white,
+    fontWeight: '500',
+  },
+  recommendationsContainer: {
+    paddingRight: 16,
+    minHeight: 180,
+    paddingBottom: 16,
+  },
+  recommendationCard: {
+    backgroundColor: colors.white,
+    borderRadius: 12,
+    width: 160,
+    marginRight: 12,
+    overflow: 'hidden',
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  recommendationImage: {
+    width: '100%',
+    height: 100,
+  },
+  recommendationContent: {
+    padding: 12,
+  },
+  recommendationTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    marginBottom: 2,
+  },
+  recommendationSubtitle: {
+    fontSize: 12,
+    color: colors.primary,
+    marginBottom: 6,
+  },
+  recommendationRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  recommendationRatingText: {
+    fontSize: 12,
+    color: colors.textLight,
+    marginLeft: 4,
+  },
+  emptyRecommendations: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+    paddingVertical: 40,
+  },
+  emptyText: {
+    color: colors.textLight,
+    fontSize: 14,
+  },
+  signOutButton: {
+    marginRight: 16,
+  },
+  signOutButtonContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    marginTop: 8,
+    marginBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  signOutText: {
+    marginLeft: 8,
+    fontSize: 16,
+    fontWeight: '500',
+    color: colors.error,
+  },
+});

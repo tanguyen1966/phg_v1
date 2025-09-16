@@ -1,0 +1,375 @@
+import React, { useEffect, useState } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  FlatList, 
+  TouchableOpacity, 
+  Image, 
+  TextInput,
+  ActivityIndicator
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack, useRouter } from 'expo-router';
+import { 
+  ArrowLeft, 
+  Search, 
+  User, 
+  Plus, 
+  MoreVertical,
+  MessageSquare,
+  Edit
+} from 'lucide-react-native';
+import { colors } from '@/constants/colors';
+import { useAuthStore } from '@/store/auth-store';
+import { useChatStore } from '@/store/chat-store';
+import Logo from '@/components/Logo';
+import BottomNavigation from '@/components/BottomNavigation';
+
+export default function ChatsScreen() {
+  const router = useRouter();
+  const { user } = useAuthStore();
+  const { conversations, loadConversations, isLoading } = useChatStore();
+  
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  useEffect(() => {
+    loadConversations();
+  }, []);
+  
+  const handleChatPress = (conversation) => {
+    router.push({
+      pathname: '/user-chat',
+      params: {
+        username: conversation.participantName,
+        longname: conversation.participantName,
+        recipientId: conversation.participantId
+      }
+    });
+  };
+  
+  const handleNewChat = () => {
+    router.push('/contacts');
+  };
+  
+  const formatLastMessageTime = (timestamp) => {
+    if (!timestamp) return '';
+    
+    const messageDate = new Date(timestamp);
+    const now = new Date();
+    
+    // Check if the message is from today
+    if (messageDate.toDateString() === now.toDateString()) {
+      return messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    
+    // Check if the message is from yesterday
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (messageDate.toDateString() === yesterday.toDateString()) {
+      return 'Yesterday';
+    }
+    
+    // Check if the message is from this week
+    const oneWeekAgo = new Date(now);
+    oneWeekAgo.setDate(now.getDate() - 7);
+    if (messageDate > oneWeekAgo) {
+      const options: Intl.DateTimeFormatOptions = { weekday: 'short' };
+      return messageDate.toLocaleDateString(undefined, options);
+    }
+    
+    // Otherwise, return the date
+    const options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+    return messageDate.toLocaleDateString(undefined, options);
+  };
+  
+  const filteredConversations = conversations.filter(conversation => 
+    conversation.participantName.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  
+  const renderConversationItem = ({ item }) => (
+    <TouchableOpacity 
+      style={styles.conversationItem}
+      onPress={() => handleChatPress(item)}
+    >
+      <View style={styles.avatarContainer}>
+        {item.participantAvatar ? (
+          <Image source={{ uri: item.participantAvatar }} style={styles.avatar} />
+        ) : (
+          <View style={styles.noAvatar}>
+            <User size={24} color={colors.white} />
+          </View>
+        )}
+        {item.unreadCount > 0 && (
+          <View style={styles.unreadBadge}>
+            <Text style={styles.unreadBadgeText}>{item.unreadCount}</Text>
+          </View>
+        )}
+      </View>
+      
+      <View style={styles.conversationContent}>
+        <View style={styles.conversationHeader}>
+          <Text style={styles.participantName} numberOfLines={1}>
+            {item.participantName}
+          </Text>
+          <Text style={styles.lastMessageTime}>
+            {formatLastMessageTime(item.lastMessageTime)}
+          </Text>
+        </View>
+        
+        <Text style={[
+          styles.lastMessage,
+          item.unreadCount > 0 && styles.unreadMessage
+        ]} numberOfLines={1}>
+          {item.lastMessage || 'No messages yet'}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
+  
+  return (
+    <SafeAreaView style={styles.container} edges={['right', 'left', 'top']}>
+      <Stack.Screen 
+        options={{
+          title: 'Chats',
+          headerShown: true,
+          headerLeft: () => (
+            <TouchableOpacity 
+              onPress={() => router.back()}
+              style={styles.headerButton}
+            >
+              <ArrowLeft size={24} color={colors.text} />
+            </TouchableOpacity>
+          ),
+          headerTitle: () => <Logo size="small" />,
+          headerTitleAlign: 'center',
+          headerRight: () => (
+            <View style={styles.headerActions}>
+              <TouchableOpacity style={styles.headerButton}>
+                <Edit size={20} color={colors.text} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.headerButton}>
+                <MoreVertical size={20} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+          ),
+        }} 
+      />
+      
+      <View style={styles.searchContainer}>
+        <View style={styles.searchInputContainer}>
+          <Search size={20} color={colors.textLight} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search conversations"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </View>
+      </View>
+      
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={styles.loadingText}>Loading conversations...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredConversations}
+          renderItem={renderConversationItem}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.conversationsList}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <MessageSquare size={60} color={colors.textLight} style={styles.emptyIcon} />
+              <Text style={styles.emptyTitle}>No conversations yet</Text>
+              <Text style={styles.emptyText}>
+                Start chatting with professionals or other users
+              </Text>
+              <TouchableOpacity 
+                style={styles.newChatButton}
+                onPress={handleNewChat}
+              >
+                <Text style={styles.newChatButtonText}>Start a New Chat</Text>
+              </TouchableOpacity>
+            </View>
+          }
+        />
+      )}
+      
+      <TouchableOpacity 
+        style={styles.floatingButton}
+        onPress={handleNewChat}
+      >
+        <Plus size={24} color={colors.white} />
+      </TouchableOpacity>
+      
+      <BottomNavigation />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  headerButton: {
+    padding: 8,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchContainer: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+  },
+  searchIcon: {
+    marginRight: 8,
+  },
+  searchInput: {
+    flex: 1,
+    height: 40,
+    fontSize: 16,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    color: colors.textLight,
+  },
+  conversationsList: {
+    flexGrow: 1,
+  },
+  conversationItem: {
+    flexDirection: 'row',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.white,
+  },
+  avatarContainer: {
+    position: 'relative',
+    marginRight: 12,
+  },
+  avatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+  },
+  noAvatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    width: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  unreadBadgeText: {
+    color: colors.white,
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  conversationContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  conversationHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  participantName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    flex: 1,
+  },
+  lastMessageTime: {
+    fontSize: 12,
+    color: colors.textLight,
+    marginLeft: 8,
+  },
+  lastMessage: {
+    fontSize: 14,
+    color: colors.textLight,
+  },
+  unreadMessage: {
+    color: colors.textDark,
+    fontWeight: '500',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+    marginTop: 60,
+  },
+  emptyIcon: {
+    marginBottom: 16,
+    opacity: 0.5,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: colors.textDark,
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontSize: 16,
+    color: colors.textLight,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  newChatButton: {
+    backgroundColor: colors.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+  },
+  newChatButtonText: {
+    color: colors.white,
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  floatingButton: {
+    position: 'absolute',
+    right: 20,
+    bottom: 80,
+    backgroundColor: colors.primary,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+});
